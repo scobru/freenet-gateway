@@ -1,0 +1,17 @@
+{
+	admin off
+	auto_https off
+	servers {
+		# CapRover's nginx is on the private overlay network: take the visitor's IP from its X-Forwarded-For
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
+}
+
+:80 {
+	reverse_proxy 127.0.0.1:7509 {
+		# shortcut: a literal https is true only with "Force HTTPS" on in CapRover, so nginx never proxies plain HTTP
+		header_up X-Forwarded-Proto https
+		header_up X-Freenet-Client-IP {client_ip}
+	}
+}
