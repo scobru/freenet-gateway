@@ -33,6 +33,29 @@ CapRover's nginx runs in another container, so Caddy runs in this one: it sets `
    - Container HTTP Port: `80` (default).
 5. Deployment: this repository (branch `main`), or `caprover deploy` from a clone.
 
+## Custom domains
+
+The gateway can serve one Freenet web app at a domain of its own, e.g. `https://radica.example.com/` (freenet-core
+[docs/custom-domains.md](https://github.com/freenet/freenet-core/blob/main/docs/custom-domains.md)). CapRover's nginx
+does TLS for each connected domain, so no `on_demand_tls` is needed: Caddy marks every Host other than
+`FREENET_ALLOWED_HOST` with `X-Freenet-Custom-Domain-Site: 1`, and strips that header on the gateway's own domain.
+
+1. App Configs → Environment Variables: `FREENET_CUSTOM_DOMAIN_TARGET` = the gateway's domain (same as
+   `FREENET_ALLOWED_HOST`, which must stay a single host). Save and update: the node restarts.
+2. DNS of the custom domain:
+
+   ```text
+   radica.example.com.            CNAME  try.example.com.
+   _freenet.radica.example.com.   TXT    "contract=<web container id>"
+   ```
+
+3. HTTP Settings → Connect New Domain `radica.example.com` → Enable HTTPS (Force HTTPS and Websocket Support are
+   already on for the app).
+4. Check `https://try.example.com/v1/hosted/domains`, then open `https://radica.example.com/`.
+
+Only domains you connect in CapRover reach the container, so nobody else can point a domain at the gateway and get it
+served.
+
 ## Tuning
 
 Set as environment variables in CapRover (defaults are the node's own unless noted):
