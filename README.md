@@ -56,6 +56,10 @@ does TLS for each connected domain, so no `on_demand_tls` is needed: Caddy marks
 Only domains you connect in CapRover reach the container, so nobody else can point a domain at the gateway and get it
 served.
 
+Link previews: at `/` of a custom domain the node answers its shell page (title "Freenet", no app meta), and crawlers
+(X, Mastodon, Telegram, Discord, ...) run no JS. Caddy rewrites their `/` to `/index.html`, which the node serves raw,
+so a shared link shows the app's own title and Open Graph card. Browsers and the gateway's own domain are left alone.
+
 ## Tuning
 
 Set as environment variables in CapRover (defaults are the node's own unless noted):
