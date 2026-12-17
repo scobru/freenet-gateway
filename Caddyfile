@@ -9,9 +9,22 @@
 }
 
 :80 {
-	reverse_proxy 127.0.0.1:7509 {
-		# shortcut: a literal https is true only with "Force HTTPS" on in CapRover, so nginx never proxies plain HTTP
-		header_up X-Forwarded-Proto https
-		header_up X-Freenet-Client-IP {client_ip}
+	# The gateway's own domain: a client must not pass the custom-domain marker through.
+	@gateway host {$FREENET_ALLOWED_HOST}
+	handle @gateway {
+		reverse_proxy 127.0.0.1:7509 {
+			# shortcut: a literal https is true only with "Force HTTPS" on in CapRover, so nginx never proxies plain HTTP
+			header_up X-Forwarded-Proto https
+			header_up X-Freenet-Client-IP {client_ip}
+			header_up -X-Freenet-Custom-Domain-Site
+		}
+	}
+	# Any other domain connected to this app in CapRover is a custom domain (freenet-core docs/custom-domains.md).
+	handle {
+		reverse_proxy 127.0.0.1:7509 {
+			header_up X-Forwarded-Proto https
+			header_up X-Freenet-Client-IP {client_ip}
+			header_up X-Freenet-Custom-Domain-Site 1
+		}
 	}
 }
