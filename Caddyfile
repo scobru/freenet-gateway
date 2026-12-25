@@ -9,30 +9,51 @@
 }
 
 :80 {
-	# The gateway's own domain: a client must not pass the custom-domain marker through.
-	@gateway host {$FREENET_ALLOWED_HOST}
-	handle @gateway {
-		reverse_proxy 127.0.0.1:7509 {
-			# shortcut: a literal https is true only with "Force HTTPS" on in CapRover, so nginx never proxies plain HTTP
-			header_up X-Forwarded-Proto https
-			header_up X-Freenet-Client-IP {client_ip}
-			header_up -X-Freenet-Custom-Domain-Site
+	route {
+		# Guard against freenet-core's freenetBridge host-only WS validation: the shell
+		# unconditionally injects authToken (and the hosted userToken) on every socket a
+		# sandboxed contract asks it to open. Only /v{1,2}/contract/command accept
+		# contract bridge sockets; the shell's own /permission/events/ws never sends
+		# authToken. Reject any WS upgrade carrying authToken to any other path, and any
+		# /permission/* request carrying authToken.
+		@bridge_ws_disallowed {
+			header_regexp Upgrade "(?i)websocket"
+			query authToken=*
+			not path /v1/contract/command /v2/contract/command
 		}
-	}
-	# Any other domain connected to this app in CapRover is a custom domain (freenet-core docs/custom-domains.md).
-	handle {
-		# Link previews: at "/" the node answers its shell page (title "Freenet", no app meta), and crawlers run no JS.
-		# Send them the app's own index.html, which the node serves raw to a request without Sec-Fetch-Dest.
-		# A browser matched by mistake still sends Sec-Fetch-Dest: document and gets the shell.
-		@linkpreview {
-			path /
-			header_regexp User-Agent "(?i)(twitterbot|facebookexternalhit|linkedinbot|slackbot|discordbot|telegrambot|whatsapp|mastodon|cardyb|synapse|skypeuripreview|redditbot|embedly|iframely)"
+		respond @bridge_ws_disallowed 403
+
+		@perm_with_auth_token {
+			path /permission /permission/*
+			query authToken=*
 		}
-		rewrite @linkpreview /index.html
-		reverse_proxy 127.0.0.1:7509 {
-			header_up X-Forwarded-Proto https
-			header_up X-Freenet-Client-IP {client_ip}
-			header_up X-Freenet-Custom-Domain-Site 1
+		respond @perm_with_auth_token 403
+
+		# The gateway's own domain: a client must not pass the custom-domain marker through.
+		@gateway host {$FREENET_ALLOWED_HOST}
+		handle @gateway {
+			reverse_proxy 127.0.0.1:7509 {
+				# shortcut: a literal https is true only with "Force HTTPS" on in CapRover, so nginx never proxies plain HTTP
+				header_up X-Forwarded-Proto https
+				header_up X-Freenet-Client-IP {client_ip}
+				header_up -X-Freenet-Custom-Domain-Site
+			}
+		}
+		# Any other domain connected to this app in CapRover is a custom domain (freenet-core docs/custom-domains.md).
+		handle {
+			# Link previews: at "/" the node answers its shell page (title "Freenet", no app meta), and crawlers run no JS.
+			# Send them the app's own index.html, which the node serves raw to a request without Sec-Fetch-Dest.
+			# A browser matched by mistake still sends Sec-Fetch-Dest: document and gets the shell.
+			@linkpreview {
+				path /
+				header_regexp User-Agent "(?i)(twitterbot|facebookexternalhit|linkedinbot|slackbot|discordbot|telegrambot|whatsapp|mastodon|cardyb|synapse|skypeuripreview|redditbot|embedly|iframely)"
+			}
+			rewrite @linkpreview /index.html
+			reverse_proxy 127.0.0.1:7509 {
+				header_up X-Forwarded-Proto https
+				header_up X-Freenet-Client-IP {client_ip}
+				header_up X-Freenet-Custom-Domain-Site 1
+			}
 		}
 	}
 }
