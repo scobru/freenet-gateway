@@ -77,3 +77,6 @@ Set as environment variables in CapRover (defaults are the node's own unless not
   node keeps their keys on their own device.
 - Do not add a port mapping: the only way in is through CapRover's nginx and Caddy.
 - The node's API listens on loopback only; other CapRover apps cannot reach it. Use freenet-node for them.
+- Caddy rejects any WebSocket upgrade carrying `authToken` to paths other than `/v1/contract/command` and
+  `/v2/contract/command` (and any `/permission/*` request carrying `authToken`), preventing a sandboxed contract from
+  using the shell's `freenetBridge` to subscribe to `/permission/events/ws` with the visitor's hosted `userToken`.
